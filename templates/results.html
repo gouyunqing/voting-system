@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>投票系统 - 投票结果</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap');
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #0a0a0f; --surface: #14141f; --surface2: #1e1e2e; --surface3: #252538;
+            --border: #2a2a3d; --text: #e4e4ef; --text-dim: #8888a0; --text-muted: #555570;
+            --accent: #6c5ce7; --accent-glow: rgba(108,92,231,0.3);
+            --green: #00d68f; --green-dim: rgba(0,214,143,0.12);
+            --red: #ff6b6b; --red-dim: rgba(255,107,107,0.12);
+            --gold: #ffd93d; --gold-dim: rgba(255,217,61,0.12);
+            --blue: #54a0ff; --blue-dim: rgba(84,160,255,0.12);
+        }
+        body { font-family: 'Noto Sans SC', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+        .topbar {
+            background: var(--surface); border-bottom: 1px solid var(--border);
+            padding: 14px 24px; display: flex; align-items: center;
+            justify-content: space-between; position: sticky; top: 0; z-index: 100;
+        }
+        .topbar-left { display: flex; align-items: center; gap: 12px; }
+        .topbar-logo { font-size: 20px; }
+        .topbar-title { font-size: 16px; font-weight: 500; }
+        .topbar-right { display: flex; align-items: center; gap: 16px; }
+        .nav-link { color: var(--text-dim); text-decoration: none; font-size: 14px; }
+        .nav-link:hover { color: var(--accent); }
+
+        .main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 80px; }
+
+        /* Day Tabs */
+        .day-tabs { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+        .day-tab {
+            padding: 8px 18px; border-radius: 10px; border: 1px solid var(--border);
+            background: var(--surface); color: var(--text-dim); font-size: 14px;
+            cursor: pointer; font-family: inherit; transition: all 0.2s;
+        }
+        .day-tab:hover { border-color: #4a4a6d; color: var(--text); }
+        .day-tab.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+        /* Stats Dashboard */
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 12px; margin-bottom: 28px;
+        }
+        .stat-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+            padding: 18px 16px; text-align: center;
+        }
+        .stat-card .stat-value { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+        .stat-card .stat-label { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-card.voters .stat-value { color: var(--blue); }
+        .stat-card.threshold .stat-value { color: var(--gold); }
+        .stat-card.up-total .stat-value { color: var(--green); }
+        .stat-card.down-total .stat-value { color: var(--red); }
+
+        /* Section Header */
+        .section-header {
+            font-size: 17px; font-weight: 500; margin-bottom: 16px;
+            color: var(--text-dim); display: flex; align-items: center; gap: 8px;
+        }
+        .section-header span { color: var(--accent); }
+
+        /* Result Cards */
+        .result-card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+            margin-bottom: 14px; overflow: hidden;
+            animation: fadeIn 0.4s ease-out both;
+        }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+        .result-card-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 20px; border-bottom: 1px solid var(--border);
+        }
+        .result-name-area { display: flex; align-items: center; gap: 12px; }
+        .mini-avatar {
+            width: 36px; height: 36px; border-radius: 10px;
+            background: linear-gradient(135deg, var(--accent), #a78bfa);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 15px; font-weight: 700; color: white; flex-shrink: 0;
+        }
+        .result-name { font-size: 16px; font-weight: 500; }
+
+        .change-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+        .change-badge {
+            padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+        }
+        .change-badge.up { background: var(--green-dim); color: var(--green); }
+        .change-badge.down { background: var(--red-dim); color: var(--red); }
+        .change-badge.none { background: var(--surface2); color: var(--text-muted); }
+
+        .result-card-body { padding: 16px 20px; display: flex; gap: 16px; }
+
+        /* Star Column */
+        .star-col {
+            flex: 1; background: var(--surface2); border-radius: 12px; padding: 14px 16px;
+        }
+        .star-col.disabled { opacity: 0.35; }
+
+        .star-col-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 12px;
+        }
+        .star-col-title { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+        .star-current {
+            font-size: 12px; color: var(--gold); background: var(--gold-dim);
+            padding: 2px 8px; border-radius: 6px;
+        }
+        .star-new {
+            font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+        }
+        .star-new.changed-up { color: var(--green); background: var(--green-dim); }
+        .star-new.changed-down { color: var(--red); background: var(--red-dim); }
+        .star-new.no-change { color: var(--text-muted); background: var(--surface3); }
+
+        .vote-bars { margin-top: 8px; }
+        .vote-bar-row {
+            display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 13px;
+        }
+        .vote-bar-label { width: 40px; text-align: right; color: var(--text-dim); font-size: 12px; }
+        .vote-bar-track { flex: 1; height: 22px; background: var(--surface); border-radius: 6px; overflow: hidden; position: relative; }
+        .vote-bar-fill {
+            height: 100%; border-radius: 6px; transition: width 0.6s ease;
+            display: flex; align-items: center; padding: 0 8px; font-size: 11px; font-weight: 600; color: white;
+            min-width: fit-content;
+        }
+        .vote-bar-fill.up { background: linear-gradient(90deg, #00d68f, #00b37a); }
+        .vote-bar-fill.down { background: linear-gradient(90deg, #ff6b6b, #ee5a5a); }
+        .vote-bar-count { font-size: 13px; font-weight: 600; min-width: 30px; }
+        .vote-bar-count.up { color: var(--green); }
+        .vote-bar-count.down { color: var(--red); }
+
+        .threshold-line {
+            position: absolute; top: 0; bottom: 0; width: 2px;
+            background: var(--gold); z-index: 2;
+        }
+        .threshold-marker {
+            font-size: 10px; color: var(--gold); text-align: center; margin-top: 2px;
+        }
+
+        .trigger-tag {
+            display: inline-flex; align-items: center; gap: 3px;
+            font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-top: 6px;
+        }
+        .trigger-tag.triggered { background: var(--green-dim); color: var(--green); }
+        .trigger-tag.triggered-down { background: var(--red-dim); color: var(--red); }
+        .trigger-tag.not-triggered { background: var(--surface3); color: var(--text-muted); }
+
+        .na-label { color: var(--text-muted); font-size: 14px; font-style: italic; text-align: center; padding: 20px; }
+
+        .not-started { text-align: center; padding: 80px 20px; color: var(--text-dim); font-size: 18px; }
+        .loading { text-align: center; padding: 60px; color: var(--text-dim); }
+        .spinner {
+            display: inline-block; width: 32px; height: 32px;
+            border: 3px solid var(--border); border-top-color: var(--accent);
+            border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 700px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .result-card-body { flex-direction: column; }
+            .result-card-header { flex-direction: column; gap: 8px; align-items: flex-start; }
+            .main { padding: 16px 10px 60px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="topbar-left">
+            <span class="topbar-logo">⭐</span>
+            <span class="topbar-title">投票结果</span>
+        </div>
+        <div class="topbar-right">
+            <a href="/vote" class="nav-link">← 返回投票</a>
+            <a href="/login" class="nav-link">登录</a>
+        </div>
+    </div>
+
+    <div class="main" id="mainContent">
+        <div class="loading"><div class="spinner"></div><div>加载中...</div></div>
+    </div>
+
+    <script>
+        let selectedDay = 0;
+
+        async function loadResults(day) {
+            return await (await fetch(`/api/results?day=${day}`)).json();
+        }
+
+        function renderResults(data) {
+            const main = document.getElementById('mainContent');
+            if (data.current_day <= 0) {
+                main.innerHTML = '<div class="not-started">投票尚未开始<br><small style="color:#555">开始时间: 2026年3月23日 10:00</small></div>';
+                return;
+            }
+
+            // Day tabs
+            let html = '<div class="day-tabs">';
+            for (let d = 1; d <= data.current_day; d++) {
+                html += `<button class="day-tab ${d===data.day?'active':''}" onclick="switchDay(${d})">第 ${d} 天</button>`;
+            }
+            html += '</div>';
+
+            if (!data.candidates || data.candidates.length === 0) {
+                main.innerHTML = html + '<div class="not-started">该天没有候选人</div>';
+                return;
+            }
+
+            const thresholdNum = Math.ceil(data.threshold);
+
+            // Stats dashboard
+            html += `<div class="stats-grid">
+                <div class="stat-card voters">
+                    <div class="stat-value">${data.day_voters}</div>
+                    <div class="stat-label">本批次投票人数</div>
+                </div>
+                <div class="stat-card threshold">
+                    <div class="stat-value">${data.threshold.toFixed(1)}</div>
+                    <div class="stat-label">触发阈值 (投票人数×${(data.threshold_percent*100).toFixed(0)}%)</div>
+                </div>
+                <div class="stat-card up-total">
+                    <div class="stat-value">${data.total_up_votes}</div>
+                    <div class="stat-label">加星总票数</div>
+                </div>
+                <div class="stat-card down-total">
+                    <div class="stat-value">${data.total_down_votes}</div>
+                    <div class="stat-label">降星总票数</div>
+                </div>
+            </div>`;
+
+            html += `<div class="section-header">第 <span>${data.day}</span> 天 · ${data.candidates.length} 位候选人投票详情</div>`;
+
+            // Find max vote for bar scaling
+            let maxVote = 1;
+            data.candidates.forEach(c => {
+                maxVote = Math.max(maxVote, c.core_up, c.core_down, c.assist_up, c.assist_down);
+            });
+            maxVote = Math.max(maxVote, data.threshold + 2);
+
+            data.candidates.forEach((c, i) => {
+                const initial = c.display_name.charAt(0);
+
+                // Change badges
+                let badges = '';
+                if (c.has_core && c.core_change !== 0) {
+                    const cls = c.core_change > 0 ? 'up' : 'down';
+                    const sign = c.core_change > 0 ? '+' : '';
+                    badges += `<span class="change-badge ${cls}">核心星 ${sign}${c.core_change}</span>`;
+                }
+                if (c.has_assist && c.assist_change !== 0) {
+                    const cls = c.assist_change > 0 ? 'up' : 'down';
+                    const sign = c.assist_change > 0 ? '+' : '';
+                    badges += `<span class="change-badge ${cls}">辅助星 ${sign}${c.assist_change}</span>`;
+                }
+                if (!badges && (c.has_core || c.has_assist)) {
+                    badges = '<span class="change-badge none">无变化</span>';
+                }
+
+                html += `<div class="result-card" style="animation-delay:${i*0.04}s">
+                    <div class="result-card-header">
+                        <div class="result-name-area">
+                            <div class="mini-avatar">${esc(initial)}</div>
+                            <div class="result-name">${esc(c.display_name)}</div>
+                        </div>
+                        <div class="change-badges">${badges}</div>
+                    </div>
+                    <div class="result-card-body">`;
+
+                // Core star column
+                if (c.has_core) {
+                    html += renderStarCol('🌟 核心星', c.current_core_star, c.new_core_star, c.core_change,
+                        c.core_up, c.core_down, c.core_triggered_up, c.core_triggered_down, data.threshold, maxVote);
+                } else {
+                    html += `<div class="star-col disabled"><div class="na-label">无核心星</div></div>`;
+                }
+
+                // Assist star column
+                if (c.has_assist) {
+                    html += renderStarCol('⭐ 辅助星', c.current_assist_star, c.new_assist_star, c.assist_change,
+                        c.assist_up, c.assist_down, c.assist_triggered_up, c.assist_triggered_down, data.threshold, maxVote);
+                } else {
+                    html += `<div class="star-col disabled"><div class="na-label">无辅助星</div></div>`;
+                }
+
+                html += `</div></div>`;
+            });
+
+            main.innerHTML = html;
+        }
+
+        function renderStarCol(title, curStar, newStar, change, upCount, downCount, trigUp, trigDown, threshold, maxVote) {
+            const curDisp = curStar != null ? `${curStar}★` : '--';
+            let newClass = 'no-change';
+            let newLabel = `→ ${newStar != null ? newStar + '★' : '--'}`;
+            if (change > 0) { newClass = 'changed-up'; newLabel = `→ ${newStar}★ ↑`; }
+            else if (change < 0) { newClass = 'changed-down'; newLabel = `→ ${newStar}★ ↓`; }
+
+            const barMax = maxVote;
+            const thresholdPct = (threshold / barMax) * 100;
+            const upPct = (upCount / barMax) * 100;
+            const downPct = (downCount / barMax) * 100;
+
+            let h = `<div class="star-col">
+                <div class="star-col-header">
+                    <div class="star-col-title">${title}</div>
+                    <div>
+                        <span class="star-current">${curDisp}</span>
+                        <span class="star-new ${newClass}">${newLabel}</span>
+                    </div>
+                </div>
+                <div class="vote-bars">
+                    <div class="vote-bar-row">
+                        <div class="vote-bar-label">加星</div>
+                        <div class="vote-bar-track">
+                            <div class="vote-bar-fill up" style="width:${Math.max(upPct, upCount>0?8:0)}%">${upCount}</div>
+                            <div class="threshold-line" style="left:${thresholdPct}%"></div>
+                        </div>
+                        <div class="vote-bar-count up">${upCount}票</div>
+                    </div>
+                    <div class="vote-bar-row">
+                        <div class="vote-bar-label">降星</div>
+                        <div class="vote-bar-track">
+                            <div class="vote-bar-fill down" style="width:${Math.max(downPct, downCount>0?8:0)}%">${downCount}</div>
+                            <div class="threshold-line" style="left:${thresholdPct}%"></div>
+                        </div>
+                        <div class="vote-bar-count down">${downCount}票</div>
+                    </div>
+                    <div class="threshold-marker">▲ 阈值线 ${threshold.toFixed(1)}票</div>
+                </div>
+                <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">`;
+
+            if (trigUp) h += `<span class="trigger-tag triggered">✓ 加星已触发</span>`;
+            else h += `<span class="trigger-tag not-triggered">加星未触发 (差${Math.max(0, Math.ceil(threshold) - upCount)}票)</span>`;
+
+            if (trigDown) h += `<span class="trigger-tag triggered-down">✓ 降星已触发</span>`;
+            else h += `<span class="trigger-tag not-triggered">降星未触发 (差${Math.max(0, Math.ceil(threshold) - downCount)}票)</span>`;
+
+            h += `</div></div>`;
+            return h;
+        }
+
+        async function switchDay(day) {
+            selectedDay = day;
+            renderResults(await loadResults(day));
+        }
+
+        function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+        loadResults(0).then(renderResults);
+        setInterval(async () => { renderResults(await loadResults(selectedDay||0)); }, 30000);
+    </script>
+</body>
+</html>
