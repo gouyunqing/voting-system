@@ -249,11 +249,11 @@ def api_me():
     user_id = session["user_id"]
 
     up_used = conn.execute(
-        "SELECT COUNT(*) as cnt FROM votes WHERE voter_id=? AND vote_day=? AND vote_direction='up'",
-        (user_id, day)).fetchone()["cnt"]
+        "SELECT COUNT(*) as cnt FROM votes WHERE voter_id=? AND vote_direction='up'",
+        (user_id,)).fetchone()["cnt"]
     down_used = conn.execute(
-        "SELECT COUNT(*) as cnt FROM votes WHERE voter_id=? AND vote_day=? AND vote_direction='down'",
-        (user_id, day)).fetchone()["cnt"]
+        "SELECT COUNT(*) as cnt FROM votes WHERE voter_id=? AND vote_direction='down'",
+        (user_id,)).fetchone()["cnt"]
     conn.close()
 
     return jsonify({
@@ -349,8 +349,8 @@ def api_vote():
     try:
         # 检查剩余票数
         used = conn.execute(
-            "SELECT COUNT(*) as cnt FROM votes WHERE voter_id=? AND vote_day=? AND vote_direction=?",
-            (user_id, day, direction)).fetchone()["cnt"]
+            "SELECT COUNT(*) as cnt FROM votes WHERE voter_id=? AND vote_direction=?",
+            (user_id, direction)).fetchone()["cnt"]
 
         limit = VOTES_PER_USER_UP if direction == "up" else VOTES_PER_USER_DOWN
         if used >= limit:
@@ -429,6 +429,7 @@ def api_results():
 @app.cli.command("import-users")
 def import_users_cmd():
     """从 users.xlsx 导入用户数据：flask import-users"""
+    import json
     import openpyxl
 
     init_db()
@@ -445,8 +446,13 @@ def import_users_cmd():
     conn.execute("DELETE FROM votes")
     conn.execute("DELETE FROM users")
 
+    # 准备 user/ 文件夹
+    user_dir = os.path.join(os.path.dirname(__file__), "user")
+    os.makedirs(user_dir, exist_ok=True)
+
     rows = list(ws.iter_rows(min_row=2, values_only=True))
     total = len(rows)
+    file_count = 0
 
     for idx, row in enumerate(rows):
         username = str(row[0]).strip() if row[0] else None
@@ -480,6 +486,27 @@ def import_users_cmd():
             (username, display_name, sort_order, has_core, has_assist, core_star, assist_star)
         )
 
+        # 为每个用户创建 {username}.txt 文件
+        user_data = {
+            "username": username,
+            "display_name": display_name,
+            "sort_order": sort_order,
+            "has_core": bool(has_core),
+            "has_assist": bool(has_assist),
+            "current_core_star": core_star,
+            "current_assist_star": assist_star,
+            "votes": {
+                "votes_per_day_up": VOTES_PER_USER_UP,
+                "votes_per_day_down": VOTES_PER_USER_DOWN,
+                "threshold_percent": THRESHOLD_PERCENT,
+                "star_change": STAR_CHANGE
+            }
+        }
+        user_file = os.path.join(user_dir, f"{username}.txt")
+        with open(user_file, "w", encoding="utf-8") as f:
+            json.dump(user_data, f, ensure_ascii=False, indent=2)
+        file_count += 1
+
     conn.commit()
     count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     core_count = conn.execute("SELECT COUNT(*) FROM users WHERE has_core=1").fetchone()[0]
@@ -488,6 +515,7 @@ def import_users_cmd():
     print(f"成功导入 {count} 个用户")
     print(f"  有核心星: {core_count} 人")
     print(f"  有辅助星: {assist_count} 人")
+    print(f"  创建用户文件: {file_count} 个 (位于 user/ 目录)")
     print(f"  每天放出 {CANDIDATES_PER_DAY} 人，共需 {(count + CANDIDATES_PER_DAY - 1) // CANDIDATES_PER_DAY} 天")
     print(f"  加减星阈值: 当天实际投票人数 × {THRESHOLD_PERCENT*100:.0f}%（动态计算）")
 
